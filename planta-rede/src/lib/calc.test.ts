@@ -33,6 +33,10 @@ describe('clinic sample', () => {
     expect(totals.boxes).toBeGreaterThanOrEqual(1)
     expect(totals.longestM).toBeGreaterThan(10)
     expect(cableRuns(project)).toHaveLength(22)
+    expect(totals.conduitM).toBeGreaterThan(5)
+    expect(totals.runs.some((run) => run.via === 'eletroduto' || run.via === 'eletrocalha')).toBe(true)
+    expect(totals.runs.every((run) => run.horizontalM < 40)).toBe(true)
+    expect(billOfMaterials(project, totals).some((line) => line.id === 'conduit')).toBe(true)
 
     const budget = budgetOf(project, billOfMaterials(project, totals))
     expect(budget.sale).toBeGreaterThan(budget.cost)

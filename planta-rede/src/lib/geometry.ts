@@ -111,20 +111,98 @@ export interface RoutePath {
 }
 
 export function routeViaTrays(from: Vec, to: Vec, trays: Tray[]): RoutePath {
-  let best: RoutePath | null = null
-  for (const tray of trays) {
-    if (tray.points.length < 2) continue
-    const start = projectOnPolyline(from, tray.points)
-    const end = projectOnPolyline(to, tray.points)
-    if (!start || !end) continue
-    const along = slicePolyline(tray.points, start.along, end.along)
-    const points = dedupe([from, start.point, ...along, end.point, to])
-    const pixels = polylineLength(points)
-    if (!best || pixels < best.pixels) best = { points, pixels }
-  }
-  if (best) return best
-  const points = manhattanPath(from, to)
+  return routeViaPaths(
+    from,
+    to,
+    trays.map((tray) => ({ id: tray.id, points: tray.points, kind: 'eletrocalha' as const })),
+  ).route
+}
+
+type InfraPath = { id: string; points: Vec[]; kind: 'eletrocalha' | 'eletroduto' }
+
+function alongPath(from: Vec, to: Vec, path: InfraPath): RoutePath | null {
+  const start = projectOnPolyline(from, path.points)
+  const end = projectOnPolyline(to, path.points)
+  if (!start || !end) return null
+  const points = dedupe([from, start.point, ...slicePolyline(path.points, start.along, end.along), end.point, to])
   return { points, pixels: polylineLength(points) }
+}
+
+function nearestEnd(path: InfraPath, target: Vec): Vec {
+  const first = path.points[0]
+  const last = path.points[path.points.length - 1]
+  return dist(first, target) <= dist(last, target) ? first : last
+}
+
+export function routeViaPaths(
+  from: Vec,
+  to: Vec,
+  paths: InfraPath[],
+  snapPx = 90,
+): { route: RoutePath; via: 'eletrocalha' | 'eletroduto' | 'livre' } {
+  const usable = paths.filter((path) => path.points.length >= 2)
+  let best: RoutePath | null = null
+  let via: 'eletrocalha' | 'eletroduto' | 'livre' = 'livre'
+
+  const consider = (route: RoutePath | null, kind: 'eletrocalha' | 'eletroduto') => {
+    if (!route) return
+    if (!best || route.pixels < best.pixels) {
+      best = route
+      via = kind
+    }
+  }
+
+  for (const path of usable) {
+    const start = projectOnPolyline(from, path.points)
+    const end = projectOnPolyline(to, path.points)
+    if (!start || !end) continue
+    if (start.distance <= snapPx && end.distance <= snapPx) consider(alongPath(from, to, path), path.kind)
+  }
+
+  const entries = usable.filter((path) => (projectOnPolyline(from, path.points)?.distance ?? Infinity) <= snapPx)
+  const exits = usable.filter((path) => (projectOnPolyline(to, path.points)?.distance ?? Infinity) <= snapPx)
+  for (const entry of entries) {
+    for (const exit of exits) {
+      if (entry.id === exit.id) continue
+      const leave = nearestEnd(entry, to)
+      const arrive = projectOnPolyline(leave, exit.points)
+      const entryStart = projectOnPolyline(from, entry.points)
+      const exitEnd = projectOnPolyline(to, exit.points)
+      if (!arrive || !entryStart || !exitEnd) continue
+      const points = dedupe([
+        from,
+        entryStart.point,
+        ...slicePolyline(entry.points, entryStart.along, leave === entry.points[0] ? 0 : polylineLength(entry.points)),
+        leave,
+        arrive.point,
+        ...slicePolyline(exit.points, arrive.along, exitEnd.along),
+        exitEnd.point,
+        to,
+      ])
+      consider({ points, pixels: polylineLength(points) }, entry.kind === 'eletroduto' || exit.kind === 'eletroduto' ? 'eletroduto' : 'eletrocalha')
+    }
+  }
+
+  if (best) return { route: best, via }
+  const points = manhattanPath(from, to)
+  return { route: { points, pixels: polylineLength(points) }, via: 'livre' }
+}
+
+export function countBends(points: Vec[]): number {
+  let bends = 0
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const a = points[i - 1]
+    const b = points[i]
+    const c = points[i + 1]
+    const abx = b.x - a.x
+    const aby = b.y - a.y
+    const bcx = c.x - b.x
+    const bcy = c.y - b.y
+    const cross = Math.abs(abx * bcy - aby * bcx)
+    const dot = abx * bcx + aby * bcy
+    if (cross > 8 || dot < 0) bends += 1
+  }
+  return bends
 }
 
 export function segmentsCross(a: Vec, b: Vec, c: Vec, d: Vec): boolean {

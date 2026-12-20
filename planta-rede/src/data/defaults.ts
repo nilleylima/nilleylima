@@ -57,6 +57,9 @@ export const DEFAULT_PRICES: PriceTable = {
   rack12u: 720,
   nobreak: 1350,
   trayPerM: 38,
+  conduitPerM: 7.8,
+  conduitCurve: 3.2,
+  condulete: 5.4,
 }
 
 export const DEFAULT_COMPANY: Company = {

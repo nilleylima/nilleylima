@@ -16,7 +16,7 @@ import type {
   Project,
   Vec,
 } from '../types'
-import { dist, polylineLength, routeViaTrays } from './geometry'
+import { countBends, dist, polylineLength, routeViaPaths } from './geometry'
 
 export interface ProjectTotals {
   points: number
@@ -32,6 +32,9 @@ export interface ProjectTotals {
   longestM: number
   overLimit: number
   trayM: number
+  conduitM: number
+  conduitBends: number
+  conduletes: number
   runs: CableRun[]
   switchesData: number
   switchesPoe: number
@@ -74,17 +77,34 @@ export function cableRuns(project: Project): CableRun[] {
       hub && floor.id !== hub.floor.id ? Math.abs(floor.level - hub.floor.level) * RISER_PER_FLOOR_M : 0
     for (const item of floor.items) {
       if (item.kind === 'rack') continue
-      const route = routeViaTrays({ x: item.x, y: item.y }, anchor, floor.trays)
-      const horizontal = route.pixels * scale
-      const meters = horizontal + project.verticalDropM + project.patchSlackM + riserM
+      const manual = (floor.launches ?? []).find((launch) => launch.itemId === item.id)
+      const routed = manual && manual.points.length >= 2
+        ? { route: { points: manual.points, pixels: polylineLength(manual.points) }, via: 'manual' as const }
+        : routeViaPaths({ x: item.x, y: item.y }, anchor, [
+            ...(floor.trays ?? []).map((tray) => ({ id: tray.id, points: tray.points, kind: 'eletrocalha' as const })),
+            ...(floor.conduits ?? []).map((conduit) => ({
+              id: conduit.id,
+              points: conduit.points,
+              kind: 'eletroduto' as const,
+            })),
+          ],
+            Math.max(48, 2.8 / scale),
+          )
+      const horizontal = routed.route.pixels * scale
+      const dropM = project.verticalDropM + project.patchSlackM + riserM
+      const meters = horizontal + dropM
       runs.push({
         itemId: item.id,
         floorId: floor.id,
         label: item.label,
         kind: item.kind,
         meters,
-        path: route.points,
+        horizontalM: horizontal,
+        dropM,
+        path: routed.route.points,
         overLimit: horizontal + project.verticalDropM + riserM > CABLE_LIMIT_M,
+        manual: routed.via === 'manual',
+        via: routed.via,
       })
     }
   }
@@ -101,11 +121,17 @@ export function summarize(project: Project): ProjectTotals {
   let accessPoints = 0
   let racks = 0
   let trayM = 0
+  let conduitM = 0
+  let conduitBends = 0
 
   for (const floor of project.floors) {
     const scale = scaleOf(floor)
-    for (const tray of floor.trays) {
+    for (const tray of floor.trays ?? []) {
       if (scale) trayM += polylineLength(tray.points) * scale
+    }
+    for (const conduit of floor.conduits ?? []) {
+      if (scale) conduitM += polylineLength(conduit.points) * scale
+      conduitBends += countBends(conduit.points)
     }
     for (const item of floor.items) {
       if (item.kind === 'rack') {
@@ -142,6 +168,9 @@ export function summarize(project: Project): ProjectTotals {
     longestM,
     overLimit: runs.filter((run) => run.overLimit).length,
     trayM,
+    conduitM,
+    conduitBends,
+    conduletes: conduitM > 0 || project.pathway === 'eletroduto' ? points : 0,
     runs,
     switchesData,
     switchesPoe,
@@ -191,6 +220,17 @@ export function billOfMaterials(project: Project, totals = summarize(project)): 
     priceOf(prices, 'nvr'),
   )
   push('tray', 'Infraestrutura', 'Eletrocalha', 'm', round1(totals.trayM), priceOf(prices, 'trayPerM'))
+  const diameter = project.floors.flatMap((floor) => floor.conduits ?? [])[0]?.diameter ?? '3/4'
+  push(
+    'conduit',
+    'Infraestrutura',
+    `Eletroduto ${diameter}"`,
+    'm',
+    round1(totals.conduitM),
+    priceOf(prices, 'conduitPerM'),
+  )
+  push('curve', 'Infraestrutura', 'Curva de eletroduto', 'un', totals.conduitBends, priceOf(prices, 'conduitCurve'))
+  push('condulete', 'Infraestrutura', 'Condulete', 'un', totals.conduletes, priceOf(prices, 'condulete'))
   return lines
 }
 

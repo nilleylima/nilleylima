@@ -86,8 +86,14 @@ export default function App() {
       onTools={() => go('/ferramentas')}
       onSample={() => {
         const existing = projects.find((project) => project.name === 'Clínica Horizonte')
-        const project = existing ?? createClinicProject()
-        if (!existing) save(project)
+        const fresh = createClinicProject()
+        const project =
+          existing && (existing.floors[0]?.conduits?.length ?? 0) > 0
+            ? existing
+            : existing
+              ? { ...fresh, id: existing.id, createdAt: existing.createdAt }
+              : fresh
+        if (!existing || project !== existing) save(project)
         go(`/projeto/${project.id}`)
       }}
       onCreate={(name, client) => {

@@ -4,7 +4,9 @@ export type WallMaterial = 'drywall' | 'alvenaria' | 'concreto' | 'vidro' | 'mad
 
 export type CableCategory = 'Cat5e' | 'Cat6' | 'Cat6A'
 
-export type Pathway = 'forro' | 'piso' | 'eletrocalha'
+export type Pathway = 'forro' | 'piso' | 'eletrocalha' | 'eletroduto'
+
+export type ConduitDiameter = '3/4' | '1' | '1.1/4'
 
 export type WifiBand = '2.4' | '5' | '6'
 
@@ -13,6 +15,8 @@ export type Tool =
   | 'scale'
   | 'wall'
   | 'tray'
+  | 'conduit'
+  | 'launch'
   | 'area'
   | 'rack'
   | 'dados'
@@ -22,7 +26,15 @@ export type Tool =
   | 'telefone'
   | 'erase'
 
-export type EditorTab = 'planta' | 'wifi' | 'rack' | 'materiais' | 'orcamento' | 'topologia' | 'proposta'
+export type EditorTab =
+  | 'planta'
+  | 'lancamento'
+  | 'wifi'
+  | 'rack'
+  | 'materiais'
+  | 'orcamento'
+  | 'topologia'
+  | 'proposta'
 
 export interface Vec {
   x: number
@@ -58,6 +70,17 @@ export interface Tray {
   points: Vec[]
 }
 
+export interface Conduit {
+  id: string
+  points: Vec[]
+  diameter: ConduitDiameter
+}
+
+export interface CableLaunch {
+  itemId: string
+  points: Vec[]
+}
+
 export interface Floor {
   id: string
   name: string
@@ -69,6 +92,8 @@ export interface Floor {
   items: FloorItem[]
   walls: Wall[]
   trays: Tray[]
+  conduits: Conduit[]
+  launches: CableLaunch[]
   coverage: Vec[]
   riser: Vec | null
 }
@@ -87,6 +112,9 @@ export interface PriceTable {
   rack12u: number
   nobreak: number
   trayPerM: number
+  conduitPerM: number
+  conduitCurve: number
+  condulete: number
 }
 
 export interface Company {
@@ -135,8 +163,12 @@ export interface CableRun {
   label: string
   kind: PointKind
   meters: number
+  horizontalM: number
+  dropM: number
   path: Vec[]
   overLimit: boolean
+  manual: boolean
+  via: 'manual' | 'eletrocalha' | 'eletroduto' | 'livre'
 }
 
 export interface BomLine {

@@ -111,6 +111,13 @@ export function createClinicProject(): Project {
         points: [m(0.8, 4.9), m(15.6, 4.9), m(15.6, 7.4)],
       },
     ],
+    conduits: [
+      { id: uid(), diameter: '3/4', points: [m(2.0, 4.9), m(2.0, 3.4)] },
+      { id: uid(), diameter: '3/4', points: [m(7.2, 4.9), m(7.2, 2.2)] },
+      { id: uid(), diameter: '3/4', points: [m(2.2, 5.6), m(2.2, 7.4)] },
+      { id: uid(), diameter: '1', points: [m(11.0, 5.6), m(11.0, 8.2)] },
+    ],
+    launches: [],
     coverage,
     riser: null,
   }
@@ -158,6 +165,8 @@ export function createBlankProject(name: string, client: string): Project {
     items: [],
     walls: [],
     trays: [],
+    conduits: [],
+    launches: [],
     coverage: [],
     riser: null,
   }
