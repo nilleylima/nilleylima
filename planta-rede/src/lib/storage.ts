@@ -1,4 +1,18 @@
+import { DEFAULT_PRICES } from '../data/defaults'
 import type { Project } from '../types'
+
+export function normalizeProject(project: Project): Project {
+  return {
+    ...project,
+    prices: { ...DEFAULT_PRICES, ...project.prices },
+    floors: project.floors.map((floor) => ({
+      ...floor,
+      trays: floor.trays ?? [],
+      conduits: floor.conduits ?? [],
+      launches: floor.launches ?? [],
+    })),
+  }
+}
 
 const KEY = 'plantarede.projects.v1'
 
@@ -7,7 +21,7 @@ export function loadProjects(): Project[] {
     const raw = localStorage.getItem(KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw) as Project[]
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? parsed.map(normalizeProject) : []
   } catch {
     return []
   }

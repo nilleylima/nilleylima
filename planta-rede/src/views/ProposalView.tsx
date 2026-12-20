@@ -61,6 +61,8 @@ export function ProposalView({ project, onChange }: Props) {
             <li>{totals.accessPoints} access points</li>
             <li>{totals.cameras} câmeras</li>
             <li>{meters(totals.cableM)} de cabo {project.cableCategory}</li>
+            {totals.conduitM > 0 ? <li>{meters(totals.conduitM)} de eletroduto</li> : null}
+            {totals.trayM > 0 ? <li>{meters(totals.trayM)} de eletrocalha</li> : null}
             <li>{totals.racks || 1} rack</li>
           </ul>
           <p>{project.proposalNote}</p>

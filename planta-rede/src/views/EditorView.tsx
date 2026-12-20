@@ -16,6 +16,7 @@ import { uid } from '../lib/ids'
 import { wifiStats } from '../lib/wifi'
 import type {
   CableCategory,
+  ConduitDiameter,
   EditorTab,
   Floor,
   Pathway,
@@ -31,6 +32,8 @@ const TOOLS: { id: Tool; label: string }[] = [
   { id: 'scale', label: 'Escala' },
   { id: 'wall', label: 'Parede' },
   { id: 'tray', label: 'Eletrocalha' },
+  { id: 'conduit', label: 'Eletroduto' },
+  { id: 'launch', label: 'Lançar cabo' },
   { id: 'area', label: 'Área Wi-Fi' },
   { id: 'rack', label: 'Rack' },
   { id: 'dados', label: 'Dados' },
@@ -43,6 +46,7 @@ const TOOLS: { id: Tool; label: string }[] = [
 
 const TABS: { id: EditorTab; label: string }[] = [
   { id: 'planta', label: 'Planta' },
+  { id: 'lancamento', label: 'Lançamento' },
   { id: 'wifi', label: 'Wi-Fi' },
   { id: 'rack', label: 'Rack' },
   { id: 'materiais', label: 'Materiais' },
@@ -64,6 +68,7 @@ export function EditorView({ project, onChange, onBack }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Vec[]>([])
   const [wallMaterial, setWallMaterial] = useState<WallMaterial>('alvenaria')
+  const [conduitDiameter, setConduitDiameter] = useState<ConduitDiameter>('3/4')
   const [scaleMeters, setScaleMeters] = useState('4')
   const [status, setStatus] = useState(
     project.floors[0]?.metersPerPixel
@@ -166,19 +171,44 @@ export function EditorView({ project, onChange, onBack }: Props) {
       }
       return
     }
-    if (tool === 'tray' || tool === 'area') {
-      if (detail >= 2 && draft.length >= (tool === 'area' ? 3 : 2)) {
+    if (tool === 'tray' || tool === 'conduit' || tool === 'area' || tool === 'launch') {
+      if (tool === 'launch' && !selectedId) {
+        setStatus('Selecione o ponto e depois use Lançar cabo para desenhar o caminho até o rack.')
+        return
+      }
+      const minimum = tool === 'area' ? 3 : 2
+      if (detail >= 2 && draft.length >= minimum) {
         if (tool === 'tray') {
           updateFloor((current) => ({ ...current, trays: [...current.trays, { id: uid(), points: draft }] }))
+          setStatus('Eletrocalha fechada. Os cabos passam a seguir esse caminho.')
+        } else if (tool === 'conduit') {
+          updateFloor((current) => ({
+            ...current,
+            conduits: [...(current.conduits ?? []), { id: uid(), points: draft, diameter: conduitDiameter }],
+          }))
+          setStatus(`Eletroduto ${conduitDiameter}" lançado. Os cabos podem seguir esse tubo.`)
+        } else if (tool === 'launch' && selectedId) {
+          const item = floor.items.find((entry) => entry.id === selectedId)
+          const rack = floor.items.find((entry) => entry.kind === 'rack')
+          const points = item ? [ { x: item.x, y: item.y }, ...draft, ...(rack ? [{ x: rack.x, y: rack.y }] : []) ] : draft
+          updateFloor((current) => ({
+            ...current,
+            launches: [...(current.launches ?? []).filter((launch) => launch.itemId !== selectedId), { itemId: selectedId, points }],
+          }))
+          setStatus('Lançamento manual gravado para o ponto selecionado.')
         } else {
           updateFloor((current) => ({ ...current, coverage: draft }))
+          setStatus('Área de cobertura definida.')
         }
         setDraft([])
-        setStatus(tool === 'tray' ? 'Eletrocalha fechada. Os cabos passam a seguir esse caminho.' : 'Área de cobertura definida.')
         return
       }
       setDraft((current) => [...current, point])
-      setStatus('Continue clicando. Dê um duplo clique para fechar.')
+      setStatus(
+        tool === 'launch'
+          ? 'Clique o caminho do cabo. Dê um duplo clique para terminar no rack.'
+          : 'Continue clicando. Dê um duplo clique para fechar.',
+      )
       return
     }
     if (tool === 'rack' || tool === 'dados' || tool === 'ap' || tool === 'camera' || tool === 'tv' || tool === 'telefone') {
@@ -226,7 +256,7 @@ export function EditorView({ project, onChange, onBack }: Props) {
         <span>{money(budget.sale)}</span>
       </div>
 
-      {tab === 'planta' || tab === 'wifi' ? (
+      {tab === 'planta' || tab === 'wifi' || tab === 'lancamento' ? (
         <div className="workspace">
           <aside className="tools">
             {TOOLS.map((item) => (
@@ -296,6 +326,8 @@ export function EditorView({ project, onChange, onBack }: Props) {
                       items: [],
                       walls: [],
                       trays: [],
+                      conduits: [],
+                      launches: [],
                       coverage: [],
                       riser: { x: floor.planWidth * 0.8, y: floor.planHeight * 0.5 },
                     },
@@ -363,6 +395,18 @@ export function EditorView({ project, onChange, onBack }: Props) {
                 <option value="forro">Forro</option>
                 <option value="piso">Piso</option>
                 <option value="eletrocalha">Eletrocalha</option>
+                <option value="eletroduto">Eletroduto</option>
+              </select>
+            </label>
+            <label>
+              Bitola do eletroduto
+              <select
+                value={conduitDiameter}
+                onChange={(event) => setConduitDiameter(event.target.value as ConduitDiameter)}
+              >
+                <option value="3/4">3/4"</option>
+                <option value="1">1"</option>
+                <option value="1.1/4">1 1/4"</option>
               </select>
             </label>
             <p className="scale-readout">
@@ -370,6 +414,16 @@ export function EditorView({ project, onChange, onBack }: Props) {
                 ? `Escala: 1 px = ${floor.metersPerPixel.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} m`
                 : 'Escala ainda não marcada'}
             </p>
+            {tab === 'lancamento' ? (
+              <div className="wifi-card" data-testid="launch-summary">
+                <h3>Lançamento de cabos</h3>
+                <p>{totals.runs.length} lançamentos</p>
+                <p>{meters(totals.cableM)} no total</p>
+                <p>Eletrocalha {meters(totals.trayM)}</p>
+                <p>Eletroduto {meters(totals.conduitM)}</p>
+                <p className="fine">Verde é lançamento manual. Azul segue eletrocalha ou eletroduto.</p>
+              </div>
+            ) : null}
             {tab === 'wifi' && wifi ? (
               <div className="wifi-card" data-testid="wifi-stats">
                 <h3>Cobertura simulada</h3>
@@ -498,6 +552,20 @@ export function EditorView({ project, onChange, onBack }: Props) {
                     </label>
                   </>
                 ) : null}
+                {(floor.launches ?? []).some((launch) => launch.itemId === selected.id) ? (
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() =>
+                      updateFloor((current) => ({
+                        ...current,
+                        launches: (current.launches ?? []).filter((launch) => launch.itemId !== selected.id),
+                      }))
+                    }
+                  >
+                    Voltar ao lançamento automático
+                  </button>
+                ) : null}
                 <label>
                   Nota de obra
                   <textarea
@@ -521,6 +589,47 @@ export function EditorView({ project, onChange, onBack }: Props) {
             ) : null}
           </aside>
         </div>
+      ) : null}
+
+      {tab === 'lancamento' ? (
+        <section className="panel-page" data-testid="launch-panel">
+          <h2>Lançamento de cabos</h2>
+          <p>Cada linha é o cabo de um ponto até o rack, pelo caminho desenhado na planta.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Ponto</th>
+                <th>Caminho</th>
+                <th>Horizontal</th>
+                <th>Descida e folga</th>
+                <th>Total</th>
+                <th>Situação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {totals.runs
+                .filter((run) => run.floorId === floor.id)
+                .map((run) => (
+                  <tr key={run.itemId}>
+                    <td>{run.label}</td>
+                    <td>
+                      {run.via === 'manual'
+                        ? 'Manual'
+                        : run.via === 'eletroduto'
+                          ? 'Eletroduto'
+                          : run.via === 'eletrocalha'
+                            ? 'Eletrocalha'
+                            : 'Livre'}
+                    </td>
+                    <td>{meters(run.horizontalM)}</td>
+                    <td>{meters(run.dropM)}</td>
+                    <td>{meters(run.meters)}</td>
+                    <td>{run.overLimit ? 'Acima de 90 m' : 'Dentro de 90 m'}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </section>
       ) : null}
 
       {tab === 'rack' ? <RackPanel project={project} totals={totals} /> : null}

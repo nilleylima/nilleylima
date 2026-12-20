@@ -114,7 +114,7 @@ export function PlanCanvas({
       context.stroke()
     }
 
-    for (const tray of floor.trays) {
+    for (const tray of floor.trays ?? []) {
       if (tray.points.length < 2) continue
       context.beginPath()
       context.moveTo(tray.points[0].x, tray.points[0].y)
@@ -126,14 +126,30 @@ export function PlanCanvas({
       context.setLineDash([])
     }
 
+    for (const conduit of floor.conduits ?? []) {
+      if (conduit.points.length < 2) continue
+      context.beginPath()
+      context.moveTo(conduit.points[0].x, conduit.points[0].y)
+      for (const point of conduit.points.slice(1)) context.lineTo(point.x, point.y)
+      context.strokeStyle = '#1d4e89'
+      context.lineWidth = conduit.diameter === '3/4' ? 3 : conduit.diameter === '1' ? 4.5 : 6
+      context.lineCap = 'round'
+      context.stroke()
+      const mid = conduit.points[Math.floor(conduit.points.length / 2)]
+      context.fillStyle = '#1d4e89'
+      context.font = '10px sans-serif'
+      context.textAlign = 'left'
+      context.fillText(`${conduit.diameter}"`, mid.x + 4, mid.y - 4)
+    }
+
     const runs = cableRuns(project).filter((run) => run.floorId === floor.id)
     for (const run of runs) {
       if (run.path.length < 2) continue
       context.beginPath()
       context.moveTo(run.path[0].x, run.path[0].y)
       for (const point of run.path.slice(1)) context.lineTo(point.x, point.y)
-      context.strokeStyle = run.overLimit ? '#b42318' : 'rgba(29, 111, 138, 0.75)'
-      context.lineWidth = selectedId === run.itemId ? 2.5 : 1.4
+      context.strokeStyle = run.overLimit ? '#b42318' : run.manual ? '#0f5f46' : 'rgba(29, 111, 138, 0.8)'
+      context.lineWidth = selectedId === run.itemId ? 3 : 1.6
       context.stroke()
     }
 

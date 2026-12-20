@@ -17,8 +17,8 @@ Abra o endereço local e use **Abrir exemplo da clínica**.
 - Envia planta em PDF, PNG ou JPG
 - Marca a escala com uma medida conhecida
 - Posiciona rack, dados, AP, câmera, TV e telefone
-- Desenha paredes, eletrocalha e área de cobertura
-- Traça a rota de cada cabo e soma a metragem
+- Desenha paredes, eletrocalha, eletroduto e área de cobertura
+- Lança cada cabo até o rack, no automático ou pelo caminho manual, e soma a metragem
 - Avisa lance acima de 90 m e calcula caixas de 305 m
 - Simula mapa de calor Wi-Fi com atenuação de parede
 - Monta rack, topologia e mapa de portas

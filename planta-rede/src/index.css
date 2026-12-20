@@ -115,7 +115,7 @@ input, select, textarea {
   width: 100%;
 }
 
-.tools { display: grid; gap: 0.35rem; align-content: start; }
+.tools { display: grid; gap: 0.35rem; align-content: start; max-height: calc(100vh - 140px); overflow: auto; }
 .tools button { background: white; color: #1c2421; border: 1px solid #e1d8ca; text-align: left; }
 .tools button.active { background: #0f5f46; color: white; }
 
